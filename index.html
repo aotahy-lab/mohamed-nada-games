@@ -57,8 +57,8 @@ hr{border:0;border-top:1px solid #f4c8dc;margin:16px 0}
 <section id="memory" class="panel hidden"><button class="secondary" onclick="home()">← الرئيسية</button><h2>لعبة الذاكرة 🧠</h2><div id="memstatus" class="status">اعثر على كل الأزواج</div><div id="tiles" class="tiles"></div><button onclick="startMemory()">إعادة اللعب</button></section>
 <section id="wheel" class="panel hidden"><button class="secondary" onclick="home()">← الرئيسية</button><h2>عجلة الحظ 🎡</h2><div id="wheel">💗</div><div id="wheelresult" class="question">مستعدين؟</div><button onclick="spin()">لف العجلة</button></section>
 <section id="xo" class="panel hidden"><button class="secondary" onclick="home()">← الرئيسية</button><h2>إكس أو ❤️</h2>
-<div class="row"><label>طريقة اللعب:</label><select id="mode" onchange="resetXO()"><option value="local">على نفس الجهاز</option><option value="online">أونلاين بغرفة خاصة</option></select><input id="room" placeholder="كود الغرفة" maxlength="12"><button onclick="joinRoom()">دخول الغرفة</button></div>
-<div id="onlineStatus" class="status">اللعب المحلي جاهز. للأونلاين اضبط Firebase، ثم سجل دخولك وادخل غرفة مشتركة من قسم الحسابات والدردشة.</div>
+<div class="row"><label>طريقة اللعب:</label><select id="mode" onchange="resetXO()"><option value="local">على نفس الجهاز</option><option value="online">أونلاين بغرفة خاصة</option></select><input id="room" placeholder="كود الغرفة" maxlength="12"><label>علامتك:</label><select id="xoMark"><option value="X">X (محمد)</option><option value="O">O (ندى)</option></select><button onclick="joinRoom()">دخول الغرفة</button></div>
+<div id="onlineStatus" class="status">للعب أونلاين: كل واحد يسجل دخوله ويدخل نفس الغرفة من قسم الحسابات، ثم اكتبوا نفس الكود هنا واختاروا علامتين مختلفتين.</div>
 <div class="tiles" id="board" style="grid-template-columns:repeat(3,1fr);max-width:330px"></div><p id="xostatus" class="question">دور محمد (X)</p><button onclick="resetXO()">لعبة جديدة</button></section>
 <section id="scores" class="panel hidden"><button class="secondary" onclick="home()">← الرئيسية</button><h2>نتائجكم 🏆</h2><p>النقاط: <b id="score2">0</b></p><p>كل 50 نقطة تفتح مستوى جديد ✨</p><button onclick="award(10)">اختبار تجريبي +10 نقاط</button><button class="secondary" onclick="clearScore()">تصفير النقاط</button></section>
 
@@ -119,15 +119,65 @@ function startMemory(){show('memory');deck=['💗','🌸','⭐','🧸','🍓','�
 function flip(b,v){if(lock||b.classList.contains('open')||b.classList.contains('done'))return;b.textContent=v;b.classList.add('open');if(!first){first=b;return}moves++;if(first.textContent===b.textContent){first.classList.add('done');b.classList.add('done');matches++;first=null;$('memstatus').textContent=`الحركات: ${moves} | الأزواج: ${matches}/8`;if(matches===8){award(20);$('memstatus').textContent='كسبتوا! +20 نقطة 🎉'}}else{lock=true;let old=first;first=null;setTimeout(()=>{old.textContent='؟';b.textContent='؟';old.classList.remove('open');b.classList.remove('open');lock=false;$('memstatus').textContent=`الحركات: ${moves} | الأزواج: ${matches}/8`},750)}}
 const prizes=['اختاروا فيلم تتفرجوا عليه سوا 🎬','كل واحد يقول أمنية للتاني 🌠','حضّروا مشروب بتحبوه ☕','تحدي ضحك لمدة دقيقة 😂','رسالة حب من 3 سطور 💌','اختاروا ذكرى تعيدوها قريباً 💗'];
 function spin(){$('wheel').style.transform='rotate(720deg)';$('wheelresult').textContent=prizes[Math.floor(Math.random()*prizes.length)];award(2);setTimeout(()=>$('wheel').style.transform='',600)}
-let cells=Array(9).fill(''),turn='X',finished=false,roomRef=null,db=null,fbReady=false;
-function drawXO(){let b=$('board');b.innerHTML='';cells.forEach((v,i)=>{let x=document.createElement('button');x.className='tile';x.textContent=v;x.onclick=()=>play(i);b.appendChild(x)});$('xostatus').textContent=finished?'انتهت الجولة! اضغط لعبة جديدة':`دور ${turn==='X'?'محمد':'ندى'} (${turn})`}
-function play(i){if(finished||cells[i])return;cells[i]=turn;let win=[[0,1,2],[3,4,5],[6,7,8]].some(r=>r.every(n=>cells[n]===turn))||[[0,3,6],[1,4,7],[2,5,8]].some(r=>r.every(n=>cells[n]===turn))||[[0,4,8],[2,4,6]].some(r=>r.every(n=>cells[n]===turn));if(win){finished=true;award(15);$('xostatus').textContent=(turn==='X'?'محمد':'ندى')+' كسب الجولة! +15 نقطة 🏆'}else if(cells.every(Boolean)){finished=true;$('xostatus').textContent='تعادل جميل!'}else turn=turn==='X'?'O':'X';drawXO()}
-function resetXO(){cells=Array(9).fill('');turn='X';finished=false;drawXO()}
-function joinRoom(){let code=$('room').value.trim();if(!code){$('onlineStatus').textContent='اكتبوا كود غرفة مشترك بينكم.';return}if(!window.MN_FIREBASE_CONFIG){$('onlineStatus').textContent='الأونلاين يحتاج إعداد Firebase أولاً. افتح README واتبع الخطوات، ثم أضف إعدادات المشروع في ملف firebase-config.js.';return}connectRoom(code)}
-// Firebase adapter is loaded only when the owner adds their own project config.
-async function connectRoom(code){try{const cfg=window.MN_FIREBASE_CONFIG;const {initializeApp}=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');const {getDatabase,ref,onValue,set}=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');let app=initializeApp(cfg);db=getDatabase(app);roomRef=ref(db,'rooms/'+code);onValue(roomRef,s=>{let d=s.val();if(d){cells=d.cells||Array(9).fill('');turn=d.turn||'X';finished=!!d.finished;drawXO();$('onlineStatus').textContent='متصلين بالغرفة '+code+' ❤️'}else set(roomRef,{cells,turn,finished})});window.mnSend=()=>set(roomRef,{cells,turn,finished});$('onlineStatus').textContent='تم الاتصال بالغرفة '+code}catch(e){$('onlineStatus').textContent='تعذر الاتصال. راجع إعدادات Firebase وقواعد قاعدة البيانات.'}}
-const oldPlay=play;play=function(i){oldPlay(i);if(roomRef&&window.mnSend)window.mnSend()};
-
+let cells=Array(9).fill(''),turn='X',finished=false,roomRef=null,db=null,fbReady=false,xoUnsub=null,xoBusy=false;
+function drawXO(){
+ let b=$('board');b.innerHTML='';
+ cells.forEach((v,i)=>{let x=document.createElement('button');x.className='tile';x.textContent=v;x.disabled=!!v||finished||xoBusy||( $('mode').value==='online' && v!=='' );x.onclick=()=>play(i);b.appendChild(x)});
+ $('xostatus').textContent=finished?'انتهت الجولة! اضغط لعبة جديدة':`دور ${turn==='X'?'محمد':'ندى'} (${turn})`;
+}
+function winnerFor(c,t){
+ return [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]].some(r=>r.every(n=>c[n]===t));
+}
+function localPlay(i){
+ if(finished||cells[i])return;
+ cells[i]=turn;
+ if(winnerFor(cells,turn)){finished=true;award(15);$('xostatus').textContent=(turn==='X'?'محمد':'ندى')+' كسب الجولة! +15 نقطة 🏆'}
+ else if(cells.every(Boolean)){finished=true;$('xostatus').textContent='تعادل جميل!'}
+ else turn=turn==='X'?'O':'X';
+ drawXO();
+}
+async function play(i){
+ if($('mode').value!=='online'){localPlay(i);return}
+ if(!roomRef||xoBusy||finished||cells[i])return;
+ const myMark=$('xoMark').value;
+ if(turn!==myMark){$('onlineStatus').textContent='استنى دورك ❤️';return}
+ xoBusy=true;drawXO();
+ try{
+  const {runTransaction}=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
+  await runTransaction(roomRef,d=>{
+   if(!d||d.finished||d.turn!==myMark||d.cells?.[i])return;
+   const c=d.cells||Array(9).fill('');c[i]=myMark;
+   const won=winnerFor(c,myMark),draw=c.every(Boolean);
+   return {cells:c,turn:won||draw?myMark:(myMark==='X'?'O':'X'),finished:won||draw,updatedAt:Date.now()};
+  });
+ }catch(e){$('onlineStatus').textContent='لم تُسجل الحركة: '+(e.code||e.message)}
+ finally{xoBusy=false;drawXO()}
+}
+function resetXO(){
+ if($('mode').value==='online'&&roomRef){resetOnlineXO();return}
+ cells=Array(9).fill('');turn='X';finished=false;drawXO();
+}
+async function resetOnlineXO(){
+ try{
+  const {set}=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
+  await set(roomRef,{cells:Array(9).fill(''),turn:'X',finished:false,updatedAt:Date.now()});
+ }catch(e){$('onlineStatus').textContent='تعذر بدء جولة جديدة: '+(e.code||e.message)}
+}
+async function joinRoom(){
+ const code=$('room').value.trim().replace(/[^a-zA-Z0-9_-]/g,'').toUpperCase();
+ if(code.length<4){$('onlineStatus').textContent='اكتب كود الغرفة نفسه الذي دخلتما به في قسم الحسابات.';return}
+ if(!mnUser||!mnDb||mnRoomCode!==code){$('onlineStatus').textContent='سجل الدخول أولاً، ثم ادخل نفس الغرفة من قسم «حساباتكم وغرفتكم الخاصة».';return}
+ try{
+  const {ref,onValue,runTransaction}=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
+  if(xoUnsub){xoUnsub();xoUnsub=null}
+  roomRef=ref(mnDb,'mnRooms/'+code+'/xo');
+  await runTransaction(roomRef,d=>d||{cells:Array(9).fill(''),turn:'X',finished:false,updatedAt:Date.now()});
+  xoUnsub=onValue(roomRef,s=>{
+   const d=s.val()||{};cells=d.cells||Array(9).fill('');turn=d.turn||'X';finished=!!d.finished;
+   drawXO();$('onlineStatus').textContent='متصلين أونلاين بالغرفة '+code+' ❤️';
+  },e=>{$('onlineStatus').textContent='مشكلة في صلاحيات Firebase: '+e.message});
+ }catch(e){$('onlineStatus').textContent='تعذر الاتصال: '+(e.code||e.message)}
+}
 // Private accounts, shared room and realtime chat (Firebase Authentication + Realtime Database).
 let mnAuth=null, mnDb=null, mnUser=null, mnRoomCode=null, mnRoomPass=null, mnChatUnsub=null;
 async function mnFirebase(){
